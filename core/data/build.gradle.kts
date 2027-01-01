@@ -31,6 +31,8 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     api(libs.androidx.paging.runtime)
     implementation(libs.kotlinx.coroutines.android)
+    // ActivityCompat.checkSelfPermission для проверки READ_MEDIA_* (perm/StoragePermissionRepository)
+    implementation(libs.androidx.core.ktx)
 
     testImplementation(libs.junit)
 }

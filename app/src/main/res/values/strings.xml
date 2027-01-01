@@ -2,4 +2,19 @@
 <resources>
     <string name="app_name">Порядок</string>
     <string name="placeholder_stage0">Каркас готов. Этап 0: сканирование MediaStore, список папок, сетка.</string>
+
+    <!-- Экран-инструкция по разрешениям (русский, ТЗ п.3) -->
+    <string name="perm_title">Нужен доступ к файлам</string>
+    <string name="perm_intro">«Порядок» работает полностью офлайн и ничего не отправляет в интернет. Чтобы приложение могло находить фото и видео и менять их порядок в именах файлов, нужны два разрешения.</string>
+    <string name="perm_step_all_files_title">1. Доступ ко всем файлам</string>
+    <string name="perm_step_all_files_body">Откроются системные настройки. Найдите в списке приложение «Порядок» и включите переключатель «Доступ ко всем файлам» (на некоторых телефонах — «Разрешить управление хранилищем»). Затем вернитесь в приложение — проверка выполнится автоматически.</string>
+    <string name="perm_step_media_title">2. Доступ к фото и видео</string>
+    <string name="perm_step_media_body">Нужен для показа галереи на Android 13 и новее. Нажмите «Разрешить доступ к медиа» и подтвердите запрос в системном диалоге.</string>
+    <string name="perm_button_settings">Открыть настройки доступа ко всем файлам</string>
+    <string name="perm_button_media">Разрешить доступ к медиа</string>
+    <string name="perm_button_recheck">Проверить ещё раз</string>
+    <string name="perm_status_granted">✓ Разрешение выдано</string>
+    <string name="perm_status_not_granted">✗ Разрешение не выдано</string>
+    <string name="perm_note">Без этих разрешений приложение не сможет работать с вашими файлами. Оно не удалит и не перезапишет ни один файл без вашего явного действия.</string>
+    <string name="perm_settings_unavailable">Не удалось открыть системные настройки. Вручную: Настройки → Приложения → Порядок → Разрешения → Доступ ко всем файлам.</string>
 </resources>
