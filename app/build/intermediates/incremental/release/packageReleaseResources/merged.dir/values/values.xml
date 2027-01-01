@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Порядок</string>
+    <string name="placeholder_stage0">Каркас готов. Этап 0: сканирование MediaStore, список папок, сетка.</string>
+    <style name="Theme.Poryadok" parent="android:Theme.Material.NoActionBar"/>
+</resources>
