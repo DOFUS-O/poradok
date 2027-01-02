@@ -367,6 +367,74 @@ class DbSchemaTest {
         }
     }
 
+    // ---------- Инкрементальная индексация: запросы MediaDao (батчи по 500, ТЗ п.9) ----------
+
+    @Test
+    fun `incremental scan dao queries run against schema`() {
+        openDb().use { c ->
+            createSchema(c)
+            val folder = "/storage/emulated/0/Pictures/Telegram"
+            c.insertFolder(folder, "Telegram")
+            c.insertFile("$folder/a.jpg", dateAdded = 10, size = 100L)
+            c.insertFile("$folder/b.jpg", dateAdded = 20, size = 200L)
+            c.insertFile("/storage/emulated/0/DCIM/Camera/c.jpg", prefix = 100, dateAdded = 30, size = 300L)
+
+            // totalFiles
+            c.rawQuery("SELECT COUNT(*) FROM media_files") { rs ->
+                assertTrue(rs.next()); assertEquals(3, rs.getInt(1))
+            }
+
+            // knownFileStamps: лёгкий снимок для дельта-режима
+            val stamps = c.queryStrings("SELECT path FROM media_files WHERE path IN (?, ?)", "$folder/a.jpg", "$folder/b.jpg")
+            assertEquals(2, stamps.size)
+            c.rawQuery("SELECT path, fileName, sizeBytes, dateModified FROM media_files") { rs ->
+                var n = 0
+                while (rs.next()) { rs.getString("path"); rs.getString("fileName"); rs.getLong("sizeBytes"); rs.getLong("dateModified"); n++ }
+                assertEquals(3, n)
+            }
+
+            // allPathsAndFolders
+            c.rawQuery("SELECT path, folderPath FROM media_files") { rs ->
+                var n = 0
+                while (rs.next()) { rs.getString("path"); rs.getString("folderPath"); n++ }
+                assertEquals(3, n)
+            }
+
+            // folderStats: fileCount / totalSize / hasNumbering (ТЗ п.8)
+            data class Stat(val path: String, val count: Int, val size: Long, val numbered: Boolean)
+            val stats = mutableListOf<Stat>()
+            c.rawQuery(
+                """
+                SELECT
+                    folderPath AS path,
+                    COUNT(*) AS fileCount,
+                    SUM(sizeBytes) AS totalSize,
+                    MAX(CASE WHEN prefixNumber IS NOT NULL THEN 1 ELSE 0 END) AS hasNumbering
+                FROM media_files
+                GROUP BY folderPath
+                """.trimIndent()
+            ) { rs ->
+                while (rs.next()) {
+                    stats += Stat(rs.getString("path"), rs.getInt("fileCount"), rs.getLong("totalSize"), rs.getInt("hasNumbering") == 1)
+                }
+            }
+            assertEquals(2, stats.size)
+            val tg = stats.first { it.path == folder }
+            assertEquals(2, tg.count); assertEquals(300L, tg.size); assertFalse(tg.numbered)
+            val cam = stats.first { it.path.endsWith("Camera") }
+            assertEquals(1, cam.count); assertTrue(cam.numbered)
+
+            // deleteByPaths батчем (IN <= 500 аргументов) — удаляются только исчезнувшие пути
+            c.prepareStatement("DELETE FROM media_files WHERE path IN (?, ?)").use { ps ->
+                ps.setString(1, "$folder/a.jpg"); ps.setString(2, "$folder/b.jpg")
+                assertEquals(2, ps.executeUpdate())
+            }
+            c.rawQuery("SELECT COUNT(*) FROM media_files") { rs ->
+                assertTrue(rs.next()); assertEquals(1, rs.getInt(1))
+            }
+        }
+    }
+
     // ---------- Индексы реально используются (EXPLAIN QUERY PLAN) ----------
 
     @Test

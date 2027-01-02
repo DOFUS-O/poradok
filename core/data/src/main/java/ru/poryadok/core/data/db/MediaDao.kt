@@ -16,8 +16,37 @@ interface MediaDao {
     @Upsert
     suspend fun upsertFiles(files: List<MediaFileEntity>)
 
+    /** Удаление исчезнувших строк индекса батчами (IN-список <= 500, см. MediaStoreScanner.BATCH_SIZE). */
+    @Query("DELETE FROM media_files WHERE path IN (:paths)")
+    suspend fun deleteByPaths(paths: List<String>)
+
+    @Deprecated("Опасен на больших библиотеках (IN из десятков тысяч аргументов); используйте deleteByPaths батчами")
     @Query("DELETE FROM media_files WHERE path NOT IN (:keptPaths)")
     suspend fun deleteMissingExcept(keptPaths: List<String>)
+
+    @Query("SELECT COUNT(*) FROM media_files")
+    suspend fun totalFiles(): Int
+
+    /** Лёгкий снимок индекса для инкрементального прохода (только поля дельты). */
+    @Query("SELECT path, fileName, sizeBytes, dateModified FROM media_files")
+    suspend fun knownFileStamps(): List<FileStamp>
+
+    @Query("SELECT path, folderPath FROM media_files")
+    suspend fun allPathsAndFolders(): List<PathFolder>
+
+    /** Агрегат папок (ТЗ п.8): fileCount / totalSize / hasNumbering. */
+    @Query(
+        """
+        SELECT
+            folderPath AS path,
+            COUNT(*) AS fileCount,
+            SUM(sizeBytes) AS totalSize,
+            MAX(CASE WHEN prefixNumber IS NOT NULL THEN 1 ELSE 0 END) AS hasNumbering
+        FROM media_files
+        GROUP BY folderPath
+        """
+    )
+    suspend fun folderStats(): List<FolderStatRow>
 
     @Query("SELECT * FROM folders ORDER BY name COLLATE NOCASE ASC")
     fun foldersByName(): List<FolderEntity>
@@ -132,3 +161,25 @@ interface MediaDao {
     @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY mediaType ASC, fileName COLLATE NOCASE ASC")
     fun filesByTypePaging(folderPath: String): PagingSource<Int, MediaFileEntity>
 }
+
+/** Лёгкая проекция для инкрементального сравнения (ТЗ п.9: повторное сканирование — дельтой). */
+data class FileStamp(
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "fileName") val fileName: String,
+    @ColumnInfo(name = "sizeBytes") val sizeBytes: Long,
+    @ColumnInfo(name = "dateModified") val dateModified: Long,
+)
+
+/** Пара path/folderPath для агрегации папок без чтения всей строки. */
+data class PathFolder(
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "folderPath") val folderPath: String,
+)
+
+/** Строка GROUP BY-агрегата папок. */
+data class FolderStatRow(
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "fileCount") val fileCount: Int,
+    @ColumnInfo(name = "totalSize") val totalSize: Long,
+    @ColumnInfo(name = "hasNumbering") val hasNumbering: Boolean,
+)
