@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import ru.poryadok.core.data.db.AppDatabase
 import ru.poryadok.core.data.db.FolderEntity
+import ru.poryadok.core.data.db.FolderRow
 import ru.poryadok.core.data.db.MediaFileEntity
 import ru.poryadok.core.data.media.LibrarySnapshotProvider
 import ru.poryadok.core.data.media.MediaStoreScanner
@@ -90,6 +91,10 @@ class LibraryRepository(
     }
 
     // ---------- Чтение для UI ----------
+
+    /** Реактивный поток папок с обложками (экран списка, ТЗ п.7.1). */
+    fun folderRowsFlow(showService: Boolean): Flow<List<FolderRow>> =
+        if (showService) dao.folderRowsFlow() else dao.visibleFolderRowsFlow()
 
     fun foldersByName(): List<FolderEntity> = dao.foldersByName()
 

@@ -1,11 +1,14 @@
 package ru.poryadok.core.data.db
 
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MediaDao {
@@ -129,6 +132,41 @@ interface MediaDao {
     )
     fun visibleFoldersByName(): List<FolderEntity>
 
+    // ---------- Reactive-запросы для экрана списка папок (ТЗ п.7.1) ----------
+
+    /** Все папки с обложкой; порядок добирается во ViewModel (сортировка переключается в UI). */
+    @Query(
+        """
+        SELECT f.*, (
+            SELECT m.path FROM media_files m
+            WHERE m.folderPath = f.path
+            ORDER BY CASE WHEN m.prefixNumber IS NULL THEN 1 ELSE 0 END ASC,
+                     m.prefixNumber ASC,
+                     m.dateAdded DESC
+            LIMIT 1
+        ) AS coverPath
+        FROM folders f
+        """
+    )
+    fun folderRowsFlow(): Flow<List<FolderRow>>
+
+    /** Только видимые (неслужебные) папки — список по умолчанию (ТЗ п.6: служебные скрыты). */
+    @Query(
+        """
+        SELECT f.*, (
+            SELECT m.path FROM media_files m
+            WHERE m.folderPath = f.path
+            ORDER BY CASE WHEN m.prefixNumber IS NULL THEN 1 ELSE 0 END ASC,
+                     m.prefixNumber ASC,
+                     m.dateAdded DESC
+            LIMIT 1
+        ) AS coverPath
+        FROM folders f
+        WHERE f.isService = 0 AND f.isHidden = 0
+        """
+    )
+    fun visibleFolderRowsFlow(): Flow<List<FolderRow>>
+
     /**
      * Все сортировки просмотра из ТЗ п.1 через один индекс (folderPath + поля сортировки):
      * myOrder — «Мой порядок» (нумерованные по префиксу, затем «хвост» по дате добавления),
@@ -183,3 +221,22 @@ data class FolderStatRow(
     @ColumnInfo(name = "totalSize") val totalSize: Long,
     @ColumnInfo(name = "hasNumbering") val hasNumbering: Boolean,
 )
+
+/**
+ * Папка для экрана списка (ТЗ п.7.1): все поля FolderEntity + путь файла-обложки.
+ * coverPath — первый файл «Моего порядка» (самый верхний в сетке папки);
+ * NULL для пустой папки. Пустые папки в индекс не пишутся (строки folders
+ * создаются только из агрегата media_files), но заготовка на будущее.
+ */
+data class FolderRow(
+    @Embedded val folder: FolderEntity,
+    @ColumnInfo(name = "coverPath") val coverPath: String?,
+) {
+    val path: String get() = folder.path
+    val name: String get() = folder.name
+    val fileCount: Int get() = folder.fileCount
+    val totalSize: Long get() = folder.totalSize
+    val isProtected: Boolean get() = folder.isProtected
+    val isService: Boolean get() = folder.isService
+    val isHidden: Boolean get() = folder.isHidden
+}
