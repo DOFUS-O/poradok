@@ -103,4 +103,15 @@ class LibraryRepository(
     fun visibleFoldersByName(): List<FolderEntity> = dao.visibleFoldersByName()
 
     fun filesPagingSource(folderPath: String) = dao.filesByMyOrder(folderPath)
+
+    /** Строка файла по пути для просмотрщика / «Свойств» (ТЗ п.7.3). */
+    suspend fun fileByPath(path: String): MediaFileEntity? = dao.fileByPath(path)
+
+    /** Сосед сверху в «Моем порядке» — свайп-листание просмотрщика (ТЗ п.7.3). */
+    suspend fun prevInMyOrder(file: MediaFileEntity): MediaFileEntity? =
+        dao.prevInMyOrder(file.folderPath, file.prefixNumber, file.dateAdded)
+
+    /** Сосед снизу в «Моем порядке» — свайп-листание просмотрщика (ТЗ п.7.3). */
+    suspend fun nextInMyOrder(file: MediaFileEntity): MediaFileEntity? =
+        dao.nextInMyOrder(file.folderPath, file.prefixNumber, file.dateAdded)
 }

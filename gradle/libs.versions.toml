@@ -10,6 +10,8 @@ room = "2.8.4"
 paging = "3.3.6"
 coroutines = "1.10.2"
 junit = "4.13.2"
+coil = "3.7.0"
+exifinterface = "1.4.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -28,6 +30,10 @@ androidx-room-paging = { group = "androidx.room", name = "room-paging", version.
 androidx-paging-runtime = { group = "androidx.paging", name = "paging-runtime", version.ref = "paging" }
 androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", version.ref = "paging" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+# Coil 3 — офлайн-загрузчик миниатюр (QWEN.md: Coil 3.7.0); сеть не тянет, INTERNET в манифесте нет
+coil-compose = { group = "io.coil-kt.coil3", name = "coil3-compose", version.ref = "coil" }
+coil-video = { group = "io.coil-kt.coil3", name = "coil-video", version.ref = "coil" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 # только для unit-тестов :core:data (валидация Room-схемы на JVM), в APK не попадает
