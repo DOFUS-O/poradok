@@ -54,6 +54,12 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
+    // Просмотр файла (ТЗ п.7.3): Coil 3 — миниатюры/полноразмерные изображения офлайн,
+    // coil-video — кадры превью для видео; ExifInterface — дата съёмки в «Свойствах» (лениво).
+    implementation(libs.coil.compose)
+    implementation(libs.coil.video)
+    implementation(libs.androidx.exifinterface)
+    implementation("androidx.compose.material:material-icons-core")
 
     // Coil 3 — офлайн-загрузка миниатюр MediaStore (QWEN.md: Coil 3.7.0).
     // coil-network-core нужен только для типа NetworkLogger; INTERNET в манифесте нет,

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Пути FileProvider (ТЗ п.5): отдаём внешним приложениям только медиа из
+  хранилища (фото — Pictures/DCIM, видео — Movies/DCIM), root external-files
+  не открываем. raw-root покрывает остальные пути MediaStore на устройствах,
+  где DATA указывает вне стандартных каталогов.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="external_storage" path="." />
+    <root-path name="primary_storage" path="/" />
+</paths>

@@ -79,6 +79,59 @@ interface MediaDao {
     @Query("SELECT COUNT(*) FROM media_files WHERE folderPath = :folderPath")
     suspend fun countFiles(folderPath: String): Int
 
+    /** Строка файла по пути (полноэкранный просмотр, «Свойства», ТЗ п.7.3). */
+    @Query("SELECT * FROM media_files WHERE path = :path LIMIT 1")
+    suspend fun fileByPath(path: String): MediaFileEntity?
+
+    /**
+     * Сосед сверху в «Моем порядке» — для свайпа назад в просмотрщике (ТЗ п.7.3).
+     * Порядок сетки: нумерованные по prefixNumber, затем «хвост» без номера по
+     * dateAdded (новые сверху). Ключи передаются из UI (ViewerKeys), чтобы не
+     * дублировать составной ORDER BY в SQL и опираться на индекс folderPath.
+     */
+    @Query(
+        """
+        SELECT * FROM media_files
+        WHERE folderPath = :folderPath AND (
+            (prefixNumber IS NOT NULL AND :currentNumber IS NOT NULL AND prefixNumber < :currentNumber)
+            OR (prefixNumber IS NULL AND :currentNumber IS NOT NULL)
+            OR (prefixNumber IS NULL AND :currentNumber IS NULL AND dateAdded > :currentDateAdded)
+        )
+        ORDER BY
+            CASE WHEN prefixNumber IS NULL THEN 1 ELSE 0 END DESC,
+            prefixNumber DESC,
+            dateAdded ASC
+        LIMIT 1
+        """
+    )
+    suspend fun prevInMyOrder(
+        folderPath: String,
+        currentNumber: Int?,
+        currentDateAdded: Long,
+    ): MediaFileEntity?
+
+    /** Сосед снизу в «Моем порядке» — для свайпа вперёд в просмотрщике (ТЗ п.7.3). */
+    @Query(
+        """
+        SELECT * FROM media_files
+        WHERE folderPath = :folderPath AND (
+            (prefixNumber IS NOT NULL AND :currentNumber IS NOT NULL AND prefixNumber > :currentNumber)
+            OR (prefixNumber IS NOT NULL AND :currentNumber IS NULL)
+            OR (prefixNumber IS NULL AND :currentNumber IS NULL AND dateAdded < :currentDateAdded)
+        )
+        ORDER BY
+            CASE WHEN prefixNumber IS NULL THEN 1 ELSE 0 END ASC,
+            prefixNumber ASC,
+            dateAdded DESC
+        LIMIT 1
+        """
+    )
+    suspend fun nextInMyOrder(
+        folderPath: String,
+        currentNumber: Int?,
+        currentDateAdded: Long,
+    ): MediaFileEntity?
+
     /** Файлы папки без префиксов (для первичной нумерации, ТЗ п.4.2). */
     @Query(
         """
