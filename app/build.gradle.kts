@@ -55,5 +55,12 @@ dependencies {
     implementation(libs.androidx.paging.runtime)
     implementation(libs.androidx.paging.compose)
 
+    // Coil 3 — офлайн-загрузка миниатюр MediaStore (QWEN.md: Coil 3.7.0).
+    // coil-network-core нужен только для типа NetworkLogger; INTERNET в манифесте нет,
+    // сетевые fetchers не регистрируются — сеть физически недоступна.
+    implementation(platform(libs.coil.bom))
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.core)
+
     testImplementation(libs.junit)
 }

@@ -17,4 +17,34 @@
     <string name="perm_status_not_granted">✗ Разрешение не выдано</string>
     <string name="perm_note">Без этих разрешений приложение не сможет работать с вашими файлами. Оно не удалит и не перезапишет ни один файл без вашего явного действия.</string>
     <string name="perm_settings_unavailable">Не удалось открыть системные настройки. Вручную: Настройки → Приложения → Порядок → Разрешения → Доступ ко всем файлам.</string>
+
+    <!-- Экран «Список папок» (ТЗ п.7.1) -->
+    <string name="folders_title">Папки</string>
+    <string name="folders_sort">Сортировка</string>
+    <string name="folders_sort_by_name">По имени</string>
+    <string name="folders_sort_by_count">По числу файлов</string>
+    <string name="folders_more">Ещё</string>
+    <string name="folders_show_service">Показывать служебные папки</string>
+    <string name="folders_new_folder">Новая папка</string>
+    <string name="journal_title">Журнал операций</string>
+    <string name="settings_title">Настройки</string>
+    <string name="folders_row_subtitle">%1$s · %2$s</string>
+    <string name="folders_scanning_progress">Индексация: %1$d из %2$d</string>
+    <string name="folders_badge_protected">Защищённая папка</string>
+    <string name="folders_badge_service">служебная</string>
+    <string name="folders_service_hidden_hint">Служебные папки скрыты. Включите показ в меню «Ещё».</string>
+    <string name="folders_empty">Папки не найдены</string>
+    <string name="folders_empty_hint">Приложение видит только фото и видео. Дождитесь окончания индексации или добавьте медиафайлы.</string>
+
+    <!-- Экран «Сетка папки» (ТЗ п.7.2) -->
+    <string name="grid_back">Назад к списку папок</string>
+    <string name="grid_counter">%1$d</string>
+    <string name="grid_empty">В этой папке пока нет фото и видео</string>
+    <string name="grid_sort_my_order">Мой порядок</string>
+    <string name="grid_sort_date_added">Дата добавления</string>
+    <string name="grid_sort_exif_date">Дата съёмки</string>
+    <string name="grid_sort_name">Имя</string>
+    <string name="grid_sort_size">Размер</string>
+    <string name="grid_sort_type">Тип</string>
+    <string name="grid_badge_unnumbered">без номера</string>
 </resources>
