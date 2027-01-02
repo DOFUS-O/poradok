@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ru.poryadok.core.data.perm.MediaReadPermissionsLogicTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T09:29:48.002Z" hostname="c-6b38bada-014df0a7-b542aa24fb39" time="0.001">
+  <properties/>
+  <testcase name="android13OnlyVideosNotEnough" classname="ru.poryadok.core.data.perm.MediaReadPermissionsLogicTest" time="0.0"/>
+  <testcase name="android13BothGranted" classname="ru.poryadok.core.data.perm.MediaReadPermissionsLogicTest" time="0.0"/>
+  <testcase name="android13OnlyImagesNotEnough" classname="ru.poryadok.core.data.perm.MediaReadPermissionsLogicTest" time="0.0"/>
+  <testcase name="android11To12NoRuntimePermissionNeeded" classname="ru.poryadok.core.data.perm.MediaReadPermissionsLogicTest" time="0.0"/>
+  <testcase name="android13NoneGranted" classname="ru.poryadok.core.data.perm.MediaReadPermissionsLogicTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

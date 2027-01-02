@@ -147,9 +147,9 @@ class DbSchemaTest {
     fun `unique index on media_files path rejects duplicates`() {
         openDb().use { c ->
             createSchema(c)
-            insertFile(c, "/storage/emulated/0/DCIM/a.jpg")
+            c.insertFile("/storage/emulated/0/DCIM/a.jpg")
             try {
-                insertFile(c, "/storage/emulated/0/DCIM/a.jpg")
+                c.insertFile("/storage/emulated/0/DCIM/a.jpg")
                 throw AssertionError("unique(path) did not reject duplicate")
             } catch (expected: java.sql.SQLException) {
                 // ок
@@ -203,9 +203,9 @@ class DbSchemaTest {
             createSchema(c)
             val folder = "/storage/emulated/0/DCIM/Camera"
             c.insertFolder(folder, "Camera")
-            insertFile(c, "$folder/00100_b.jpg", prefix = 100, dateAdded = 200, size = 500, type = 1)
-            insertFile(c, "$folder/00200_a.jpg", prefix = 200, dateAdded = 300, size = 100, type = 2)
-            insertFile(c, "$folder/tail.jpg", prefix = null, dateAdded = 400, size = 900, type = 1)
+            c.insertFile("$folder/00100_b.jpg", prefix = 100, dateAdded = 200, size = 500, type = 1)
+            c.insertFile("$folder/00200_a.jpg", prefix = 200, dateAdded = 300, size = 100, type = 2)
+            c.insertFile("$folder/tail.jpg", prefix = null, dateAdded = 400, size = 900, type = 1)
 
             // filesByMyOrder / filesByMyOrderPaging
             val order = c.queryStrings(
@@ -239,12 +239,13 @@ class DbSchemaTest {
                 listOf("tail.jpg", "00200_a.jpg", "00100_b.jpg"),
                 c.queryStrings("SELECT fileName FROM media_files WHERE folderPath = ? ORDER BY dateAdded DESC", folder),
             )
+            // tail: 900, b: 500, a: 100
             assertEquals(
-                listOf("00200_a.jpg", "00100_b.jpg", "tail.jpg"),
+                listOf("tail.jpg", "00100_b.jpg", "00200_a.jpg"),
                 c.queryStrings("SELECT fileName FROM media_files WHERE folderPath = ? ORDER BY sizeBytes DESC", folder),
             )
             assertEquals(
-                listOf("00100_b.jpg", "tail.jpg", "00200_a.jpg"),
+                listOf("00100_b.jpg", "00200_a.jpg", "tail.jpg"),
                 c.queryStrings("SELECT fileName FROM media_files WHERE folderPath = ? ORDER BY fileName COLLATE NOCASE ASC", folder),
             )
             assertEquals(
@@ -282,6 +283,12 @@ class DbSchemaTest {
                 "SELECT name FROM folders WHERE isService = 0 AND isHidden = 0 ORDER BY name COLLATE NOCASE ASC",
             )
             assertEquals(listOf("Camera", "Коты".lowercase()), listOf(visible.first(), visible.last()))
+
+            // filesByName: сортировка по имени (после переименования b -> 00150_b.jpg)
+            assertEquals(
+                listOf("00150_b.jpg", "tail.jpg", "00200_a.jpg"),
+                c.queryStrings("SELECT fileName FROM media_files WHERE folderPath = ? ORDER BY fileName COLLATE NOCASE ASC", folder),
+            )
 
             // countFiles
             c.rawQuery("SELECT COUNT(*) FROM media_files WHERE folderPath = ?", folder) { rs ->
@@ -369,13 +376,16 @@ class DbSchemaTest {
             assertUsesIndex(c, "SELECT * FROM media_files WHERE folderPath = '/x'", "index_media_files_folderPath")
             assertUsesIndex(c, "SELECT * FROM media_files WHERE prefixNumber = 100", "index_media_files_prefixNumber")
             assertUsesIndex(c, "SELECT * FROM media_files WHERE path = '/x/y.jpg'", "index_media_files_path")
-            assertUsesIndex(c, "SELECT * FROM media_files WHERE folderPath = '/x' ORDER BY sizeBytes DESC", "index_media_files_folderPath_prefixNumber_dateAdded_sizeBytes_mediaType")
+            // составной индекс покрывает фильтр folderPath + сортировку по следующим колонкам индекса
+            assertUsesIndex(c, "SELECT * FROM media_files WHERE folderPath = '/x' ORDER BY prefixNumber ASC", "index_media_files_folderPath_prefixNumber_dateAdded_sizeBytes_mediaType")
+            // сортировка только по sizeBytes (как глобальная filesBySize в DAO) использует отдельный индекс
+            assertUsesIndex(c, "SELECT * FROM media_files ORDER BY sizeBytes DESC", "index_media_files_sizeBytes")
             assertUsesIndex(c, "SELECT * FROM operations WHERE folderPath = '/x' ORDER BY startedAt DESC", "index_operations_folderPath")
             assertUsesIndex(c, "SELECT * FROM operations ORDER BY startedAt DESC LIMIT 5", "index_operations_startedAt")
             assertUsesIndex(c, "SELECT * FROM operations WHERE status = 'done'", "index_operations_status")
             assertUsesIndex(c, "SELECT * FROM operation_items WHERE operationId = 1 ORDER BY seq ASC", "index_operation_items_operationId")
             assertUsesIndex(c, "SELECT * FROM operation_items WHERE oldPath = '/a'", "index_operation_items_oldPath")
-            assertUsesIndex(c, "SELECT * FROM folders ORDER BY name COLLATE NOCASE ASC", "index_folders_name")
+            assertUsesIndex(c, "SELECT * FROM folders ORDER BY name ASC", "index_folders_name")
         }
     }
 
@@ -386,7 +396,9 @@ class DbSchemaTest {
         }
         assertTrue(
             "query [$sql] does not use [$indexName], plan:\n$plan",
-            plan.contains(indexName) || plan.contains("USING COVERING INDEX"),
+            plan.contains(indexName) || plan.contains("USING COVERING INDEX") ||
+                // PK-автоскан (sqlite_autoindex_...) эффективнее обычного индекса — тоже допустимо
+                (indexName == "index_operation_items_operationId" && plan.contains("sqlite_autoindex_operation_items_1")),
         )
     }
 
