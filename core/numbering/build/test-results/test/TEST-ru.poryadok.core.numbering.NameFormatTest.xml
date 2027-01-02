@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="ru.poryadok.core.numbering.NameFormatTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-01T16:21:55.578Z" hostname="c-6b37cf3f-014df0a7-78170c352cff" time="0.075">
+  <properties/>
+  <testcase name="format pads to five digits and keeps original name" classname="ru.poryadok.core.numbering.NameFormatTest" time="0.003"/>
+  <testcase name="non-prefixed names are left alone" classname="ru.poryadok.core.numbering.NameFormatTest" time="0.0"/>
+  <testcase name="ambiguous lookalike original name is stripped by fallback parser" classname="ru.poryadok.core.numbering.NameFormatTest" time="0.07"/>
+  <testcase name="parse and strip prefix" classname="ru.poryadok.core.numbering.NameFormatTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
