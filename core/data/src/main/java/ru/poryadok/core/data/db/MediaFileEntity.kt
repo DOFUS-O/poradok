@@ -14,11 +14,16 @@ import androidx.room.PrimaryKey
     tableName = "media_files",
     indices = [
         Index(value = ["path"], unique = true),
+        // Индексы из ТЗ п.8: folderPath, prefixNumber, dateAdded, sizeBytes, mediaType.
+        // exifDateTaken — отдельным индексом (сортировка «Дата съёмки», ленивое чтение EXIF).
         Index(value = ["folderPath"]),
         Index(value = ["prefixNumber"]),
         Index(value = ["dateAdded"]),
+        Index(value = ["exifDateTaken"]),
         Index(value = ["sizeBytes"]),
         Index(value = ["mediaType"]),
+        // Основной горячий путь: сетка папки с сортировками по всем полям индекса.
+        Index(value = ["folderPath", "prefixNumber", "dateAdded", "sizeBytes", "mediaType"]),
     ],
 )
 data class MediaFileEntity(

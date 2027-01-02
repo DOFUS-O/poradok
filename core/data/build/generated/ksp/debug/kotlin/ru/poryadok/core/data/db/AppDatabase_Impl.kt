@@ -31,8 +31,12 @@ public class AppDatabase_Impl : AppDatabase() {
     MediaDao_Impl(this)
   }
 
+  private val _operationDao: Lazy<OperationDao> = lazy {
+    OperationDao_Impl(this)
+  }
+
   protected override fun createOpenDelegate(): RoomOpenDelegate {
-    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(1, "145d1ee66d8c3db41dcb4a453a34461c", "097841cb28cc13560bccc7f9b30f1312") {
+    val _openDelegate: RoomOpenDelegate = object : RoomOpenDelegate(1, "0d438f0e2894ed3d4955f393ff011d45", "6fb582d7e0f283131ba5fef01507c833") {
       public override fun createAllTables(connection: SQLiteConnection) {
         connection.execSQL("CREATE TABLE IF NOT EXISTS `folders` (`path` TEXT NOT NULL, `name` TEXT NOT NULL, `isProtected` INTEGER NOT NULL DEFAULT 0, `isService` INTEGER NOT NULL DEFAULT 0, `isHidden` INTEGER NOT NULL DEFAULT 0, `fileCount` INTEGER NOT NULL DEFAULT 0, `totalSize` INTEGER NOT NULL DEFAULT 0, `numberingStep` INTEGER NOT NULL DEFAULT 100, `hasNumbering` INTEGER NOT NULL DEFAULT 0, `lastScanAt` INTEGER NOT NULL, PRIMARY KEY(`path`))")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_folders_name` ON `folders` (`name`)")
@@ -41,21 +45,34 @@ public class AppDatabase_Impl : AppDatabase() {
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_folderPath` ON `media_files` (`folderPath`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_prefixNumber` ON `media_files` (`prefixNumber`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_dateAdded` ON `media_files` (`dateAdded`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_exifDateTaken` ON `media_files` (`exifDateTaken`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_sizeBytes` ON `media_files` (`sizeBytes`)")
         connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_mediaType` ON `media_files` (`mediaType`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_media_files_folderPath_prefixNumber_dateAdded_sizeBytes_mediaType` ON `media_files` (`folderPath`, `prefixNumber`, `dateAdded`, `sizeBytes`, `mediaType`)")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `operations` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `type` TEXT NOT NULL, `folderPath` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `finishedAt` INTEGER, `status` TEXT NOT NULL, `itemsCount` INTEGER NOT NULL DEFAULT 0)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_operations_folderPath` ON `operations` (`folderPath`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_operations_startedAt` ON `operations` (`startedAt`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_operations_status` ON `operations` (`status`)")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `operation_items` (`operationId` INTEGER NOT NULL, `seq` INTEGER NOT NULL, `oldPath` TEXT NOT NULL, `newPath` TEXT NOT NULL, `status` TEXT NOT NULL, PRIMARY KEY(`operationId`, `seq`), FOREIGN KEY(`operationId`) REFERENCES `operations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_operation_items_operationId` ON `operation_items` (`operationId`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_operation_items_oldPath` ON `operation_items` (`oldPath`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_operation_items_newPath` ON `operation_items` (`newPath`)")
         connection.execSQL("CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)")
-        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '145d1ee66d8c3db41dcb4a453a34461c')")
+        connection.execSQL("INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0d438f0e2894ed3d4955f393ff011d45')")
       }
 
       public override fun dropAllTables(connection: SQLiteConnection) {
         connection.execSQL("DROP TABLE IF EXISTS `folders`")
         connection.execSQL("DROP TABLE IF EXISTS `media_files`")
+        connection.execSQL("DROP TABLE IF EXISTS `operations`")
+        connection.execSQL("DROP TABLE IF EXISTS `operation_items`")
       }
 
       public override fun onCreate(connection: SQLiteConnection) {
       }
 
       public override fun onOpen(connection: SQLiteConnection) {
+        connection.execSQL("PRAGMA foreign_keys = ON")
         internalInitInvalidationTracker(connection)
       }
 
@@ -116,8 +133,10 @@ public class AppDatabase_Impl : AppDatabase() {
         _indicesMediaFiles.add(TableInfo.Index("index_media_files_folderPath", false, listOf("folderPath"), listOf("ASC")))
         _indicesMediaFiles.add(TableInfo.Index("index_media_files_prefixNumber", false, listOf("prefixNumber"), listOf("ASC")))
         _indicesMediaFiles.add(TableInfo.Index("index_media_files_dateAdded", false, listOf("dateAdded"), listOf("ASC")))
+        _indicesMediaFiles.add(TableInfo.Index("index_media_files_exifDateTaken", false, listOf("exifDateTaken"), listOf("ASC")))
         _indicesMediaFiles.add(TableInfo.Index("index_media_files_sizeBytes", false, listOf("sizeBytes"), listOf("ASC")))
         _indicesMediaFiles.add(TableInfo.Index("index_media_files_mediaType", false, listOf("mediaType"), listOf("ASC")))
+        _indicesMediaFiles.add(TableInfo.Index("index_media_files_folderPath_prefixNumber_dateAdded_sizeBytes_mediaType", false, listOf("folderPath", "prefixNumber", "dateAdded", "sizeBytes", "mediaType"), listOf("ASC", "ASC", "ASC", "ASC", "ASC")))
         val _infoMediaFiles: TableInfo = TableInfo("media_files", _columnsMediaFiles, _foreignKeysMediaFiles, _indicesMediaFiles)
         val _existingMediaFiles: TableInfo = read(connection, "media_files")
         if (!_infoMediaFiles.equals(_existingMediaFiles)) {
@@ -129,6 +148,53 @@ public class AppDatabase_Impl : AppDatabase() {
               | Found:
               |""".trimMargin() + _existingMediaFiles)
         }
+        val _columnsOperations: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsOperations.put("id", TableInfo.Column("id", "INTEGER", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperations.put("type", TableInfo.Column("type", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperations.put("folderPath", TableInfo.Column("folderPath", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperations.put("startedAt", TableInfo.Column("startedAt", "INTEGER", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperations.put("finishedAt", TableInfo.Column("finishedAt", "INTEGER", false, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperations.put("status", TableInfo.Column("status", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperations.put("itemsCount", TableInfo.Column("itemsCount", "INTEGER", true, 0, "0", TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysOperations: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        val _indicesOperations: MutableSet<TableInfo.Index> = mutableSetOf()
+        _indicesOperations.add(TableInfo.Index("index_operations_folderPath", false, listOf("folderPath"), listOf("ASC")))
+        _indicesOperations.add(TableInfo.Index("index_operations_startedAt", false, listOf("startedAt"), listOf("ASC")))
+        _indicesOperations.add(TableInfo.Index("index_operations_status", false, listOf("status"), listOf("ASC")))
+        val _infoOperations: TableInfo = TableInfo("operations", _columnsOperations, _foreignKeysOperations, _indicesOperations)
+        val _existingOperations: TableInfo = read(connection, "operations")
+        if (!_infoOperations.equals(_existingOperations)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |operations(ru.poryadok.core.data.db.OperationEntity).
+              | Expected:
+              |""".trimMargin() + _infoOperations + """
+              |
+              | Found:
+              |""".trimMargin() + _existingOperations)
+        }
+        val _columnsOperationItems: MutableMap<String, TableInfo.Column> = mutableMapOf()
+        _columnsOperationItems.put("operationId", TableInfo.Column("operationId", "INTEGER", true, 1, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperationItems.put("seq", TableInfo.Column("seq", "INTEGER", true, 2, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperationItems.put("oldPath", TableInfo.Column("oldPath", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperationItems.put("newPath", TableInfo.Column("newPath", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        _columnsOperationItems.put("status", TableInfo.Column("status", "TEXT", true, 0, null, TableInfo.CREATED_FROM_ENTITY))
+        val _foreignKeysOperationItems: MutableSet<TableInfo.ForeignKey> = mutableSetOf()
+        _foreignKeysOperationItems.add(TableInfo.ForeignKey("operations", "CASCADE", "NO ACTION", listOf("operationId"), listOf("id")))
+        val _indicesOperationItems: MutableSet<TableInfo.Index> = mutableSetOf()
+        _indicesOperationItems.add(TableInfo.Index("index_operation_items_operationId", false, listOf("operationId"), listOf("ASC")))
+        _indicesOperationItems.add(TableInfo.Index("index_operation_items_oldPath", false, listOf("oldPath"), listOf("ASC")))
+        _indicesOperationItems.add(TableInfo.Index("index_operation_items_newPath", false, listOf("newPath"), listOf("ASC")))
+        val _infoOperationItems: TableInfo = TableInfo("operation_items", _columnsOperationItems, _foreignKeysOperationItems, _indicesOperationItems)
+        val _existingOperationItems: TableInfo = read(connection, "operation_items")
+        if (!_infoOperationItems.equals(_existingOperationItems)) {
+          return RoomOpenDelegate.ValidationResult(false, """
+              |operation_items(ru.poryadok.core.data.db.OperationItemEntity).
+              | Expected:
+              |""".trimMargin() + _infoOperationItems + """
+              |
+              | Found:
+              |""".trimMargin() + _existingOperationItems)
+        }
         return RoomOpenDelegate.ValidationResult(true, null)
       }
     }
@@ -138,16 +204,17 @@ public class AppDatabase_Impl : AppDatabase() {
   protected override fun createInvalidationTracker(): InvalidationTracker {
     val _shadowTablesMap: MutableMap<String, String> = mutableMapOf()
     val _viewTables: MutableMap<String, Set<String>> = mutableMapOf()
-    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "folders", "media_files")
+    return InvalidationTracker(this, _shadowTablesMap, _viewTables, "folders", "media_files", "operations", "operation_items")
   }
 
   public override fun clearAllTables() {
-    super.performClear(false, "folders", "media_files")
+    super.performClear(true, "folders", "media_files", "operations", "operation_items")
   }
 
   protected override fun getRequiredTypeConverterClasses(): Map<KClass<*>, List<KClass<*>>> {
     val _typeConvertersMap: MutableMap<KClass<*>, List<KClass<*>>> = mutableMapOf()
     _typeConvertersMap.put(MediaDao::class, MediaDao_Impl.getRequiredConverters())
+    _typeConvertersMap.put(OperationDao::class, OperationDao_Impl.getRequiredConverters())
     return _typeConvertersMap
   }
 
@@ -162,4 +229,6 @@ public class AppDatabase_Impl : AppDatabase() {
   }
 
   public override fun mediaDao(): MediaDao = _mediaDao.value
+
+  public override fun operationDao(): OperationDao = _operationDao.value
 }

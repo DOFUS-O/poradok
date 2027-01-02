@@ -6,13 +6,20 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [FolderEntity::class, MediaFileEntity::class],
+    entities = [
+        FolderEntity::class,
+        MediaFileEntity::class,
+        OperationEntity::class,
+        OperationItemEntity::class,
+    ],
     version = 1,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun mediaDao(): MediaDao
+
+    abstract fun operationDao(): OperationDao
 
     companion object {
         @Volatile
