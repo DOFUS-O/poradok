@@ -1,8 +1,4 @@
 build/
-.gradle/
-kotlin-js-store/
+*.jar
 .idea/
 *.iml
-.vscode/
-.DS_Store
-Thumbs.db

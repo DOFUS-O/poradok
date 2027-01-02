@@ -147,9 +147,9 @@ class DbSchemaTest {
     fun `unique index on media_files path rejects duplicates`() {
         openDb().use { c ->
             createSchema(c)
-            insertFile(c, "/storage/emulated/0/DCIM/a.jpg", folder = "/storage/emulated/0/DCIM")
+            insertFile(c, "/storage/emulated/0/DCIM/a.jpg")
             try {
-                insertFile(c, "/storage/emulated/0/DCIM/a.jpg", folder = "/storage/emulated/0/DCIM")
+                insertFile(c, "/storage/emulated/0/DCIM/a.jpg")
                 throw AssertionError("unique(path) did not reject duplicate")
             } catch (expected: java.sql.SQLException) {
                 // ок
@@ -203,9 +203,9 @@ class DbSchemaTest {
             createSchema(c)
             val folder = "/storage/emulated/0/DCIM/Camera"
             c.insertFolder(folder, "Camera")
-            insertFile(c, "$folder/00100_b.jpg", folder, prefix = 100, dateAdded = 200, size = 500, type = 1)
-            insertFile(c, "$folder/00200_a.jpg", folder, prefix = 200, dateAdded = 300, size = 100, type = 2)
-            insertFile(c, "$folder/tail.jpg", folder, prefix = null, dateAdded = 400, size = 900, type = 1)
+            insertFile(c, "$folder/00100_b.jpg", prefix = 100, dateAdded = 200, size = 500, type = 1)
+            insertFile(c, "$folder/00200_a.jpg", prefix = 200, dateAdded = 300, size = 100, type = 2)
+            insertFile(c, "$folder/tail.jpg", prefix = null, dateAdded = 400, size = 900, type = 1)
 
             // filesByMyOrder / filesByMyOrderPaging
             val order = c.queryStrings(
@@ -410,7 +410,7 @@ class DbSchemaTest {
 
     private fun Connection.insertFile(
         path: String,
-        folder: String,
+        folder: String = path.substringBeforeLast('/'),
         prefix: Int? = null,
         dateAdded: Long = 0,
         size: Long = 0,
