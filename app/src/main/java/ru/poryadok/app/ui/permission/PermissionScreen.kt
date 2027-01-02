@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,23 +64,21 @@ fun PermissionScreen(
     var mediaReadGranted by remember { mutableStateOf(repository.hasMediaReadAccess()) }
     val ready = allFilesGranted && mediaReadGranted
 
-    // Пользователь вернулся из системных настроек -> перепроверяем права.
+    // Корректный возврат в приложение: пользователь вернулся из системных настроек
+    // (ON_RESUME) -> перепроверяем Environment.isExternalStorageManager() и READ_MEDIA_*.
+    // Обработка ошибок внутри репозитория (runCatching) — проверка никогда не крашится.
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                allFilesGranted = repository.hasAllFilesAccess()
-                mediaReadGranted = repository.hasMediaReadAccess()
+                runCatching {
+                    allFilesGranted = repository.hasAllFilesAccess()
+                    mediaReadGranted = repository.hasMediaReadAccess()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        try {
-            while (lifecycleOwner.lifecycle.currentState != Lifecycle.State.DESTROYED) {
-                kotlinx.coroutines.delay(500L)
-            }
-        } finally {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(ready) {
@@ -165,7 +164,10 @@ private fun PermissionInstruction(
                 granted = mediaReadGranted,
                 buttonLabel = stringResource(R.string.perm_button_media),
             ) {
-                mediaPermissionLauncher.launch(repository.mediaReadPermissions())
+                // RequestMultiplePermissions не крашится при отказе — результат
+                // обрабатывается в колбэке (onRecheck); если прав нет, остаётся инструкция.
+                runCatching { mediaPermissionLauncher.launch(repository.mediaReadPermissions()) }
+                    .onFailure { onRecheck() }
             }
 
             OutlinedButton(

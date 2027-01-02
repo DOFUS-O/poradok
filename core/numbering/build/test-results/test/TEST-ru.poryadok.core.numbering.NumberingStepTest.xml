@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="ru.poryadok.core.numbering.NumberingStepTest" tests="2" skipped="0" failures="1" errors="0" timestamp="2027-01-01T16:21:55.559Z" hostname="c-6b37cf3f-014df0a7-78170c352cff" time="0.015">
+<testsuite name="ru.poryadok.core.numbering.NumberingStepTest" tests="2" skipped="0" failures="1" errors="0" timestamp="2027-01-02T07:09:57.585Z" hostname="c-6b389f22-014df0a7-7cfc454cb6ed" time="0.005">
   <properties/>
-  <testcase name="base step up to about 900 files" classname="ru.poryadok.core.numbering.NumberingStepTest" time="0.002"/>
-  <testcase name="adaptive step for large folders per TZ 4_4" classname="ru.poryadok.core.numbering.NumberingStepTest" time="0.013">
+  <testcase name="base step up to about 900 files" classname="ru.poryadok.core.numbering.NumberingStepTest" time="0.001"/>
+  <testcase name="adaptive step for large folders per TZ 4_4" classname="ru.poryadok.core.numbering.NumberingStepTest" time="0.003">
     <failure message="java.lang.AssertionError: expected:&lt;1&gt; but was:&lt;0&gt;" type="java.lang.AssertionError">java.lang.AssertionError: expected:&lt;1&gt; but was:&lt;0&gt;
 	at org.junit.Assert.fail(Assert.java:89)
 	at org.junit.Assert.failNotEquals(Assert.java:835)
