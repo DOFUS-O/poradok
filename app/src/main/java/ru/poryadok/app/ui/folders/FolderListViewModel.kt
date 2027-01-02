@@ -44,7 +44,9 @@ class FolderListViewModel(
         showServiceFolders.flatMapLatest { show -> repository.folderRowsFlow(show) },
     ) { order, rows ->
         FolderListUiState(
-            folders = applyFolderSort(rows, order),
+            folders = applyFolderSort(rows.map { it.folder }, order).map { f ->
+                rows.first { it.path == f.path }
+            },
             sortOrder = order,
             showServiceFolders = showServiceFolders.value,
         )
