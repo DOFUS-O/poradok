@@ -1,11 +1,14 @@
 package ru.poryadok.core.data.db
 
 import androidx.paging.PagingSource
+import androidx.room.ColumnInfo
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MediaDao {
@@ -16,8 +19,37 @@ interface MediaDao {
     @Upsert
     suspend fun upsertFiles(files: List<MediaFileEntity>)
 
+    /** Удаление исчезнувших строк индекса батчами (IN-список <= 500, см. MediaStoreScanner.BATCH_SIZE). */
+    @Query("DELETE FROM media_files WHERE path IN (:paths)")
+    suspend fun deleteByPaths(paths: List<String>)
+
+    @Deprecated("Опасен на больших библиотеках (IN из десятков тысяч аргументов); используйте deleteByPaths батчами")
     @Query("DELETE FROM media_files WHERE path NOT IN (:keptPaths)")
     suspend fun deleteMissingExcept(keptPaths: List<String>)
+
+    @Query("SELECT COUNT(*) FROM media_files")
+    suspend fun totalFiles(): Int
+
+    /** Лёгкий снимок индекса для инкрементального прохода (только поля дельты). */
+    @Query("SELECT path, fileName, sizeBytes, dateModified FROM media_files")
+    suspend fun knownFileStamps(): List<FileStamp>
+
+    @Query("SELECT path, folderPath FROM media_files")
+    suspend fun allPathsAndFolders(): List<PathFolder>
+
+    /** Агрегат папок (ТЗ п.8): fileCount / totalSize / hasNumbering. */
+    @Query(
+        """
+        SELECT
+            folderPath AS path,
+            COUNT(*) AS fileCount,
+            SUM(sizeBytes) AS totalSize,
+            MAX(CASE WHEN prefixNumber IS NOT NULL THEN 1 ELSE 0 END) AS hasNumbering
+        FROM media_files
+        GROUP BY folderPath
+        """
+    )
+    suspend fun folderStats(): List<FolderStatRow>
 
     @Query("SELECT * FROM folders ORDER BY name COLLATE NOCASE ASC")
     fun foldersByName(): List<FolderEntity>
@@ -100,6 +132,41 @@ interface MediaDao {
     )
     fun visibleFoldersByName(): List<FolderEntity>
 
+    // ---------- Reactive-запросы для экрана списка папок (ТЗ п.7.1) ----------
+
+    /** Все папки с обложкой; порядок добирается во ViewModel (сортировка переключается в UI). */
+    @Query(
+        """
+        SELECT f.*, (
+            SELECT m.path FROM media_files m
+            WHERE m.folderPath = f.path
+            ORDER BY CASE WHEN m.prefixNumber IS NULL THEN 1 ELSE 0 END ASC,
+                     m.prefixNumber ASC,
+                     m.dateAdded DESC
+            LIMIT 1
+        ) AS coverPath
+        FROM folders f
+        """
+    )
+    fun folderRowsFlow(): Flow<List<FolderRow>>
+
+    /** Только видимые (неслужебные) папки — список по умолчанию (ТЗ п.6: служебные скрыты). */
+    @Query(
+        """
+        SELECT f.*, (
+            SELECT m.path FROM media_files m
+            WHERE m.folderPath = f.path
+            ORDER BY CASE WHEN m.prefixNumber IS NULL THEN 1 ELSE 0 END ASC,
+                     m.prefixNumber ASC,
+                     m.dateAdded DESC
+            LIMIT 1
+        ) AS coverPath
+        FROM folders f
+        WHERE f.isService = 0 AND f.isHidden = 0
+        """
+    )
+    fun visibleFolderRowsFlow(): Flow<List<FolderRow>>
+
     /**
      * Все сортировки просмотра из ТЗ п.1 через один индекс (folderPath + поля сортировки):
      * myOrder — «Мой порядок» (нумерованные по префиксу, затем «хвост» по дате добавления),
@@ -131,4 +198,45 @@ interface MediaDao {
 
     @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY mediaType ASC, fileName COLLATE NOCASE ASC")
     fun filesByTypePaging(folderPath: String): PagingSource<Int, MediaFileEntity>
+}
+
+/** Лёгкая проекция для инкрементального сравнения (ТЗ п.9: повторное сканирование — дельтой). */
+data class FileStamp(
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "fileName") val fileName: String,
+    @ColumnInfo(name = "sizeBytes") val sizeBytes: Long,
+    @ColumnInfo(name = "dateModified") val dateModified: Long,
+)
+
+/** Пара path/folderPath для агрегации папок без чтения всей строки. */
+data class PathFolder(
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "folderPath") val folderPath: String,
+)
+
+/** Строка GROUP BY-агрегата папок. */
+data class FolderStatRow(
+    @ColumnInfo(name = "path") val path: String,
+    @ColumnInfo(name = "fileCount") val fileCount: Int,
+    @ColumnInfo(name = "totalSize") val totalSize: Long,
+    @ColumnInfo(name = "hasNumbering") val hasNumbering: Boolean,
+)
+
+/**
+ * Папка для экрана списка (ТЗ п.7.1): все поля FolderEntity + путь файла-обложки.
+ * coverPath — первый файл «Моего порядка» (самый верхний в сетке папки);
+ * NULL для пустой папки. Пустые папки в индекс не пишутся (строки folders
+ * создаются только из агрегата media_files), но заготовка на будущее.
+ */
+data class FolderRow(
+    @Embedded val folder: FolderEntity,
+    @ColumnInfo(name = "coverPath") val coverPath: String?,
+) {
+    val path: String get() = folder.path
+    val name: String get() = folder.name
+    val fileCount: Int get() = folder.fileCount
+    val totalSize: Long get() = folder.totalSize
+    val isProtected: Boolean get() = folder.isProtected
+    val isService: Boolean get() = folder.isService
+    val isHidden: Boolean get() = folder.isHidden
 }

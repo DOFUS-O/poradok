@@ -35,6 +35,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     // SQLite-драйвер для JVM-теста схемы (ТЗ п.8): тесты гоняют реальный DDL,
     // который Room-процессор сгенерировал из @Entity. В APK не входит.
     testImplementation(libs.sqlite.jdbc)
