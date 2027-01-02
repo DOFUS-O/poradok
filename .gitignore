@@ -1,13 +1,8 @@
 build/
-app/build/
-core/data/build/
-core/files/build/
-core/numbering/build/
+.gradle/
+kotlin-js-store/
 .idea/
 *.iml
-.gradle/
-local.properties
+.vscode/
 .DS_Store
-captures/
-.externalNativeBuild/
-.cxx/
+Thumbs.db

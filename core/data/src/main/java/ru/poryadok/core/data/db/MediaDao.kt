@@ -46,4 +46,89 @@ interface MediaDao {
 
     @Query("SELECT COUNT(*) FROM media_files WHERE folderPath = :folderPath")
     suspend fun countFiles(folderPath: String): Int
+
+    /** Файлы папки без префиксов (для первичной нумерации, ТЗ п.4.2). */
+    @Query(
+        """
+        SELECT * FROM media_files
+        WHERE folderPath = :folderPath AND prefixNumber IS NULL
+        ORDER BY dateAdded DESC
+        """
+    )
+    suspend fun unnumberedFiles(folderPath: String): List<MediaFileEntity>
+
+    /** Снятие нумерации (ТЗ п.4.6): все файлы, пронумерованные приложением. */
+    @Query(
+        """
+        SELECT * FROM media_files
+        WHERE folderPath = :folderPath AND isNumberedByApp = 1
+        ORDER BY prefixNumber ASC
+        """
+    )
+    suspend fun numberedByAppFiles(folderPath: String): List<MediaFileEntity>
+
+    /** Обновление имени/префикса после переименования (path — уникальный индекс). */
+    @Query(
+        """
+        UPDATE media_files
+        SET path = :newPath,
+            fileName = :newFileName,
+            prefixNumber = :prefixNumber,
+            isNumberedByApp = :isNumberedByApp
+        WHERE path = :oldPath
+        """
+    )
+    suspend fun updateFilePath(
+        oldPath: String,
+        newPath: String,
+        newFileName: String,
+        prefixNumber: Int?,
+        isNumberedByApp: Boolean,
+    )
+
+    /** Ленивая дозапись EXIF (ТЗ п.8): дата съёмки известна — обновляем. */
+    @Query("UPDATE media_files SET exifDateTaken = :exifDateTaken WHERE id = :id")
+    suspend fun updateExifDateTaken(id: Long, exifDateTaken: Long?)
+
+    /** Папки без служебных и скрытых (список папок, ТЗ п.6). */
+    @Query(
+        """
+        SELECT * FROM folders
+        WHERE isService = 0 AND isHidden = 0
+        ORDER BY name COLLATE NOCASE ASC
+        """
+    )
+    fun visibleFoldersByName(): List<FolderEntity>
+
+    /**
+     * Все сортировки просмотра из ТЗ п.1 через один индекс (folderPath + поля сортировки):
+     * myOrder — «Мой порядок» (нумерованные по префиксу, затем «хвост» по дате добавления),
+     * dateAdded / exifDateTaken / name / sizeBytes / mediaType — DESC, как принято в галереях.
+     */
+    @Query(
+        """
+        SELECT * FROM media_files
+        WHERE folderPath = :folderPath
+        ORDER BY
+            CASE WHEN prefixNumber IS NULL THEN 1 ELSE 0 END ASC,
+            prefixNumber ASC,
+            dateAdded DESC
+        """
+    )
+    fun filesByMyOrderPaging(folderPath: String): PagingSource<Int, MediaFileEntity>
+
+    @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY dateAdded DESC")
+    fun filesByDateAddedPaging(folderPath: String): PagingSource<Int, MediaFileEntity>
+
+    @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY exifDateTaken DESC")
+    fun filesByExifDatePaging(folderPath: String): PagingSource<Int, MediaFileEntity>
+
+    @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY fileName COLLATE NOCASE ASC")
+    fun filesByNamePaging(folderPath: String): PagingSource<Int, MediaFileEntity>
+
+    @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY sizeBytes DESC")
+    fun filesBySizePaging(folderPath: String): PagingSource<Int, MediaFileEntity>
+
+    @Query("SELECT * FROM media_files WHERE folderPath = :folderPath ORDER BY mediaType ASC, fileName COLLATE NOCASE ASC")
+    fun filesByTypePaging(folderPath: String): PagingSource<Int, MediaFileEntity>
 }
